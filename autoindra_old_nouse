@@ -1,34 +1,21 @@
--- // AUTO 3 HAKI LEGEND (TỰ CHỌN TEAM + TỰ NHẶT BERRY TWEEN 190 + HOP LOW + REALKID KHI 0 BERRY + TỰ CRAFT HAKI)
+-- // AUTO 3 HAKI LEGEND (UI + SEARCHENABLED LUÔN BẬT + HOP LOW QUA __SERVERBROWSER)
 repeat task.wait() until game:IsLoaded()
 
 local Players = game:GetService("Players")
 local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
-local TS = game:GetService("TweenService")
-local RunS = game:GetService("RunService")
-local HS = game:GetService("HttpService")
-local CS = game:GetService("CollectionService")
+local TS, RunS, HS, CS = game:GetService("TweenService"), game:GetService("RunService"), game:GetService("HttpService"), game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
-local GuiS = game:GetService("GuiService")
-local VIM = game:GetService("VirtualInputManager")
 local CommF = RS:WaitForChild("Remotes"):WaitForChild("CommF_")
 
-local KEY = "TRAU_PREMIUM_DC99208503F0EEA69F0A432B161E6F85431B46C2C10A5A8A"
+local KEY = "TRAU_PREMIUM_1E212F637A5840B35E1B45EB81092CC463BC54702BDF8666"
 local GIT_URL = "https://raw.githubusercontent.com/phongdeptraur/kaituncdkmmsgt-realkid-nighthub/refs/heads/main/autoindra_old_nouse"
 local HOP_URL = "https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/RealKidHop.lua"
 local POS_CAKE = Vector3.new(-1762, 38, -11878)
-local TWEEN_SPEED = 190
 
 getgenv().Key, getgenv().RealKidKey = KEY, KEY
 if getgenv()._HBState and getgenv()._HBState.Unload then pcall(getgenv()._HBState.Unload) end
 
-local S = {
-    Run = true,
-    Hopping = false,
-    RealKidRunning = false,
-    Crafting = false,
-    Mode = "Khởi tạo",
-    Note = "Đang quét dữ liệu..."
-}
+local S = { Run = true, Hopping = false, RealKidRunning = false, Mode = "Khởi tạo", Note = "Đang quét dữ liệu..." }
 getgenv()._HBState = S
 getgenv()._StopHB = false
 getgenv()._HBVisited = getgenv()._HBVisited or {}
@@ -60,7 +47,7 @@ end)
 
 local f = Instance.new("Frame", gui)
 f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel, f.Active, f.Draggable =
-    UDim2.new(0, 365, 0, 225), UDim2.new(0, 14, 0.5, -112), Color3.fromRGB(20, 20, 26), 0, true, true
+    UDim2.new(0, 365, 0, 220), UDim2.new(0, 14, 0.5, -110), Color3.fromRGB(20, 20, 26), 0, true, true
 Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
 Instance.new("UIStroke", f).Color = Color3.fromRGB(60, 60, 78)
 
@@ -85,113 +72,16 @@ local function CleanMove()
     if S.Nc then pcall(function() S.Nc:Disconnect() end) S.Nc = nil end
     if S.Bv then pcall(function() S.Bv:Destroy() end) S.Bv = nil end
     if LP.Character then
-        for _, v in ipairs(LP.Character:GetDescendants()) do
-            if v:IsA("BasePart") then v.CanCollide = true end
-        end
+        for _, v in ipairs(LP.Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = true end end
     end
 end
 
 S.Unload = function()
-    S.Run, S.RealKidRunning, S.Hopping, getgenv()._StopHB = false, false, false, true
+    S.Run, S.RealKidRunning, getgenv()._StopHB = false, false, true
     CleanMove()
     pcall(function() gui:Destroy() end)
 end
 close.MouseButton1Click:Connect(S.Unload)
-
--- ============================================================================
--- AUTO CHỌN TEAM (CHỈ CHỌN KHI CHƯA CÓ TEAM, ĐÃ CHỌN RỒI THÌ BỎ QUA)
--- ============================================================================
-local function FireButton(btn)
-    if not btn then return end
-    pcall(function()
-        btn.Selectable = true
-        GuiS.SelectedObject = btn
-        VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, btn)
-        VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, btn)
-        task.defer(function() GuiS.SelectedObject = nil end)
-    end)
-end
-
-local function EnsureTeamSelected()
-    if LP.Team ~= nil then return end -- Đã chọn team rồi -> không chọn lại nữa
-    S.Mode, S.Note = "CHỌN TEAM", "Đang chọn phe Marines..."
-    local pg = LP:FindFirstChild("PlayerGui") or LP:WaitForChild("PlayerGui", 15)
-    if pg then
-        local t0 = os.clock()
-        while S.Run and pg:FindFirstChild("LoadingScreen") and os.clock() - t0 < 15 do
-            task.wait(0.2)
-        end
-    end
-
-    local t1 = os.clock()
-    while S.Run and LP.Team == nil and os.clock() - t1 < 12 do
-        pcall(function()
-            CommF:InvokeServer("SetTeam2", "Marines")
-        end)
-        if LP.Team ~= nil then break end
-
-        if pg then
-            local mainGui = pg:FindFirstChild("Main (minimal)") or pg:FindFirstChild("Main")
-            local choose = mainGui and mainGui:FindFirstChild("ChooseTeam")
-            if choose and choose.Visible then
-                pcall(function()
-                    local btn = choose:FindFirstChild("Container")
-                        and choose.Container:FindFirstChild("Marines")
-                        and choose.Container.Marines:FindFirstChild("Frame")
-                        and choose.Container.Marines.Frame:FindFirstChild("TextButton")
-                    if btn then FireButton(btn) end
-                end)
-            end
-        end
-        task.wait(0.25)
-    end
-    pcall(function() GuiS.SelectedObject = nil end)
-end
-
--- ============================================================================
--- DI CHUYỂN TWEEN THUẦN 190 STUDS/S (KHÔNG PORTAL TP, KHÔNG RESET TP)
--- ============================================================================
-local function TweenTo(targetCF, stopDist, shouldStop)
-    stopDist = stopDist or 12
-    local char = LP.Character or LP.CharacterAdded:Wait()
-    local hum = char:WaitForChild("Humanoid", 10)
-    local hrp = char:WaitForChild("HumanoidRootPart", 10)
-    if not hum or not hrp then return false end
-    if hum.Sit then hum.Sit = false end
-
-    local dist = (hrp.Position - targetCF.Position).Magnitude
-    if dist <= stopDist then return true end
-
-    CleanMove()
-    S.Bv = Instance.new("BodyVelocity")
-    S.Bv.Name = "HBFloatForce"
-    S.Bv.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-    S.Bv.Velocity = Vector3.zero
-    S.Bv.Parent = hrp
-
-    S.Nc = RunS.Stepped:Connect(function()
-        if S.Run and char.Parent then
-            for _, p in ipairs(char:GetDescendants()) do
-                if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
-            end
-        end
-    end)
-
-    local dur = math.max(dist / TWEEN_SPEED, 0.05)
-    S.Tw = TS:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = targetCF })
-    S.Tw:Play()
-
-    while S.Run and S.Tw and S.Tw.PlaybackState == Enum.PlaybackState.Playing do
-        if not char.Parent or hum.Health <= 0 then break end
-        if shouldStop and shouldStop() then break end
-        if (hrp.Position - targetCF.Position).Magnitude <= stopDist then break end
-        task.wait(0.08)
-    end
-
-    local reached = char.Parent ~= nil and hum.Health > 0 and (hrp.Position - targetCF.Position).Magnitude <= stopDist + 8
-    CleanMove()
-    return reached
-end
 
 -- ============================================================================
 -- QUÉT BERRY TRONG SERVER & CHECK INVENTORY (HAKI / BERRY / FRAG)
@@ -210,26 +100,10 @@ local BERRY_MAP = {
     purplejellyberry = "Purple Jelly",
 }
 
-local function GetBushCFrame(bush)
-    if not bush or not bush.Parent then return nil end
-    local ok, cf = pcall(function()
-        if bush:IsA("BasePart") then return bush.CFrame end
-        if bush:IsA("Model") then return bush.WorldPivot end
-        local p = bush.Parent
-        if p and p:GetAttribute("CFrame") then return p:GetAttribute("CFrame") end
-        if p and p:IsA("Model") then return p.WorldPivot end
-        if p and p:IsA("BasePart") then return p.CFrame end
-        return nil
-    end)
-    if ok and typeof(cf) == "CFrame" then return cf end
-    return nil
-end
-
 local function ScanServerBerries()
-    local total, byNorm, details, nodes = 0, {}, {}, {}
+    local total, byNorm, details = 0, {}, {}
     for _, bush in ipairs(CS:GetTagged("BerryBush")) do
         if bush and bush.Parent then
-            local bushNorms = {}
             local objs = bush:GetDescendants()
             objs[#objs + 1] = bush
             for _, obj in ipairs(objs) do
@@ -239,17 +113,10 @@ local function ScanServerBerries()
                         if BERRY_MAP[nk] or (k:lower():find("berry") and nk:find("berry")) then
                             total = total + 1
                             byNorm[nk] = (byNorm[nk] or 0) + 1
-                            bushNorms[nk] = true
                             local label = BERRY_MAP[nk] or v
                             details[label] = (details[label] or 0) + 1
                         end
                     end
-                end
-            end
-            if next(bushNorms) ~= nil then
-                local cf = GetBushCFrame(bush)
-                if cf then
-                    nodes[#nodes + 1] = { bush = bush, cf = cf, norms = bushNorms }
                 end
             end
         end
@@ -257,7 +124,7 @@ local function ScanServerBerries()
     local list = {}
     for name, cnt in pairs(details) do list[#list + 1] = name .. ": " .. cnt end
     table.sort(list)
-    return total, byNorm, list, nodes
+    return total, byNorm, list
 end
 
 local function GetStatus()
@@ -311,194 +178,15 @@ local function GetStatus()
     local needFrag = missHaki * 7500
     local frags = (LP:FindFirstChild("Data") and LP.Data:FindFirstChild("Fragments") and LP.Data.Fragments.Value) or 0
 
-    local craftable = {}
-    if not hSnow and bW >= 10 and frags >= 7500 then craftable[#craftable + 1] = "Snow White" end
-    if not hRed and bR >= 15 and frags >= 7500 then craftable[#craftable + 1] = "Pure Red" end
-    if not hWinter and bP >= 15 and frags >= 7500 then craftable[#craftable + 1] = "Winter Sky" end
-
     return {
         hSnow = hSnow, hRed = hRed, hWinter = hWinter,
         bW = bW, bR = bR, bP = bP,
         needBerries = needBerries,
-        craftable = craftable,
         allHaki = (missHaki == 0),
         enoughBerry = (next(needBerries) == nil),
         enoughFrag = (frags >= needFrag),
         frags = frags, needFrag = needFrag
     }
-end
-
--- ============================================================================
--- TỰ CRAFT HAKI KHI ĐỦ BERRY + FRAGMENT
--- ============================================================================
-local function FindBaristaCF()
-    for _, folder in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
-        if folder then
-            local npc = folder:FindFirstChild("Barista") or folder:FindFirstChild("Barista Cousin")
-            if npc then
-                local p = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChildWhichIsA("BasePart")
-                if p then return p.CFrame end
-            end
-        end
-    end
-    return nil
-end
-
-local function TryCraftHaki(st)
-    if not st or #st.craftable == 0 or S.Crafting then return false end
-    S.Crafting = true
-    local prevMode = S.Mode
-    S.Mode = "CRAFT HAKI"
-    local craftedAny = false
-
-    for _, colorName in ipairs(st.craftable) do
-        if not S.Run then break end
-        S.Note = ("Đang craft %s..."):format(colorName)
-
-        local ok = false
-        -- Cách 1: Gọi trực tiếp Net RF/FruitCustomizerRF (AuraSkin Craft)
-        pcall(function()
-            local net = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net")
-            local rf = net and net:FindFirstChild("RF/FruitCustomizerRF")
-            if rf then
-                rf:InvokeServer({ StorageName = colorName, Type = "AuraSkin", Context = "Craft" })
-                ok = true
-            end
-        end)
-        task.wait(0.6)
-
-        -- Kiểm tra lại nếu chưa mở khóa thì thử bay tới Barista bằng Tween 190 rồi gọi lại
-        local check = GetStatus()
-        local unlocked = (colorName == "Snow White" and check.hSnow)
-            or (colorName == "Pure Red" and check.hRed)
-            or (colorName == "Winter Sky" and check.hWinter)
-
-        if not unlocked then
-            local baristaCF = FindBaristaCF()
-            if baristaCF then
-                S.Note = ("Bay tới Barista craft %s..."):format(colorName)
-                TweenTo(baristaCF * CFrame.new(0, 0, 4), 10)
-            end
-            pcall(function()
-                local net = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net")
-                local rf = net and net:FindFirstChild("RF/FruitCustomizerRF")
-                if rf then
-                    rf:InvokeServer({ StorageName = colorName, Type = "AuraSkin", Context = "Craft" })
-                end
-            end)
-            pcall(function() CommF:InvokeServer("ColorsDealer", colorName) end)
-            pcall(function() CommF:InvokeServer("Craft", colorName) end)
-            task.wait(0.8)
-            check = GetStatus()
-            unlocked = (colorName == "Snow White" and check.hSnow)
-                or (colorName == "Pure Red" and check.hRed)
-                or (colorName == "Winter Sky" and check.hWinter)
-        end
-
-        if unlocked then
-            craftedAny = true
-            S.Note = ("Đã craft thành công %s!"):format(colorName)
-            pcall(function()
-                local net = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net")
-                local rf = net and net:FindFirstChild("RF/FruitCustomizerRF")
-                if rf then
-                    rf:InvokeServer({ StorageName = colorName, Type = "AuraSkin", Context = "Equip" })
-                end
-            end)
-        else
-            S.Note = ("Thử craft %s (chưa thấy unlock)"):format(colorName)
-        end
-        task.wait(0.3)
-    end
-
-    S.Crafting = false
-    if not craftedAny then S.Mode = prevMode end
-    return craftedAny
-end
-
--- ============================================================================
--- TỰ NHẶT BERRY PHÙ HỢP (TWEEN 190 + PROXIMITY PROMPT)
--- ============================================================================
-local function FindNeededBerryTarget(st, nodes)
-    if not st or not nodes or #nodes == 0 then return nil end
-    local char = LP.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local myPos = hrp and hrp.Position or Vector3.zero
-
-    local best, bestDist = nil, math.huge
-    for _, node in ipairs(nodes) do
-        local match = false
-        for nk in pairs(st.needBerries) do
-            if node.norms[nk] then match = true break end
-        end
-        if match then
-            local d = (node.cf.Position - myPos).Magnitude
-            if d < bestDist then
-                best, bestDist = node, d
-            end
-        end
-    end
-    return best
-end
-
-local function BushStillHasNeeded(bush, needBerries)
-    if not bush or not bush.Parent then return false end
-    local objs = bush:GetDescendants()
-    objs[#objs + 1] = bush
-    for _, obj in ipairs(objs) do
-        for k, v in pairs(obj:GetAttributes()) do
-            if type(v) == "string" and v ~= "" and v:lower() ~= "none" then
-                local nk = Norm(v)
-                if needBerries[nk] or (k:lower():find("berry") and needBerries[nk]) then
-                    return true
-                end
-            end
-        end
-    end
-    return false
-end
-
-local function CollectNeededBerry(st, target)
-    if not target or not target.bush or not target.bush.Parent then return false end
-    local bush = target.bush
-
-    -- Tìm child model nếu đã stream, không thì lấy CFrame của bush
-    local model = nil
-    for _, ch in ipairs(bush:GetChildren()) do
-        if ch:IsA("Model") or ch:IsA("BasePart") then model = ch break end
-    end
-    local destCF = (model and model:IsA("Model") and model.WorldPivot)
-        or (model and model:IsA("BasePart") and model.CFrame)
-        or target.cf
-
-    S.Mode = "NHẶT BERRY"
-    local char = LP.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local dist = hrp and (hrp.Position - destCF.Position).Magnitude or 0
-    S.Note = ("Bay tới Berry phù hợp (%.0fm)..."):format(dist)
-
-    local okMove = TweenTo(destCF * CFrame.new(0, 3, 0), 10, function()
-        return S.Hopping or S.Crafting or not BushStillHasNeeded(bush, st.needBerries)
-    end)
-    if not S.Run or not okMove then return false end
-
-    -- Chờ prompt stream tối đa 1.5s rồi nhặt
-    local t0 = os.clock()
-    while S.Run and os.clock() - t0 < 4 and BushStillHasNeeded(bush, st.needBerries) do
-        local prompt = bush:FindFirstChildWhichIsA("ProximityPrompt", true)
-        if prompt then
-            S.Note = "Đang hái Berry..."
-            pcall(function() fireproximityprompt(prompt) end)
-        else
-            pcall(function()
-                VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-                task.wait(0.15)
-                VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-            end)
-        end
-        task.wait(0.25)
-    end
-    return true
 end
 
 -- ============================================================================
@@ -510,7 +198,9 @@ local function TeleportToJob(JOB_ID)
     if JOB_ID and JOB_ID ~= "" and JOB_ID ~= tostring(game.JobId) then
         pcall(function()
             local browser = RS:FindFirstChild("__ServerBrowser") or RS:WaitForChild("__ServerBrowser", 3)
-            if browser then browser:InvokeServer("teleport", JOB_ID) end
+            if browser then
+                browser:InvokeServer("teleport", JOB_ID)
+            end
         end)
     end
 end
@@ -523,22 +213,20 @@ local function HasNeededBerryInServer(st, svNorm)
 end
 
 local function ShouldHopLow(st, svTot, svNorm)
-    if not S.Run or S.Hopping or curMode ~= "BERRY" then return false end
+    if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return false end
     if not st or st.allHaki or st.enoughBerry then return false end
     if (svTot or 0) <= 0 then return false end
     return not HasNeededBerryInServer(st, svNorm)
 end
 
 local function HopLow(reason)
-    if not S.Run or S.Hopping or curMode ~= "BERRY" then return end
+    if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return end
     S.Hopping = true
-    S.RealKidRunning = false
-    CleanMove()
     S.Mode, S.Note = "HOP LOW", reason or "Tìm server ít người..."
 
     task.spawn(function()
         local browser = RS:FindFirstChild("__ServerBrowser") or RS:WaitForChild("__ServerBrowser", 3)
-        while S.Run and S.Hopping and curMode == "BERRY" do
+        while S.Run and S.Hopping and S.RealKidRunning and curMode == "BERRY" do
             local rawList, byJob = {}, {}
             if browser then
                 local done, total = 0, 150
@@ -577,12 +265,7 @@ local function HopLow(reason)
                     for _, s in ipairs(data.data) do
                         local id = tostring(s.id)
                         if id ~= tostring(game.JobId) and not getgenv()._HBVisited[id] then
-                            rawList[#rawList + 1] = {
-                                id = id,
-                                playing = tonumber(s.playing) or 0,
-                                max = tonumber(s.maxPlayers) or 12,
-                                ping = tonumber(s.ping) or 999
-                            }
+                            rawList[#rawList + 1] = { id = id, playing = tonumber(s.playing) or 0, max = tonumber(s.maxPlayers) or 12, ping = tonumber(s.ping) or 999 }
                         end
                     end
                 end
@@ -604,7 +287,7 @@ local function HopLow(reason)
                     return a.ping < b.ping
                 end)
                 for i = 1, math.min(#pool, 6) do
-                    if not S.Run or not S.Hopping or curMode ~= "BERRY" then break end
+                    if not S.Run or not S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then break end
                     local cand = pool[i]
                     getgenv()._HBVisited[cand.id] = true
                     S.Note = ("Join %s (%d/%d | %dms)"):format(cand.id:sub(1, 8), cand.playing, cand.max, cand.ping)
@@ -634,21 +317,21 @@ local function HakiLine(name, owned, curB, reqB, bName, curF, needF)
     end
 end
 
-local lastSt, lastSvTot, lastSvByNorm, lastSvNodes = nil, 0, {}, {}
+local lastSt, lastSvTot, lastSvByNorm = nil, 0, {}
 task.spawn(function()
     while S.Run do
         local st = GetStatus()
-        local svTot, svNorm, svList, svNodes = ScanServerBerries()
-        lastSt, lastSvTot, lastSvByNorm, lastSvNodes = st, svTot, svNorm, svNodes
+        local svTot, svNorm, svList = ScanServerBerries()
+        lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
 
         local svStr = svTot > 0
             and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
             or "<font color='#9ca3af'>0 quả (Không có)</font>"
 
         local hakiBlock = table.concat({
-            HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, 7500),
-            HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, 7500),
-            HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, 7500),
+            HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, st.needFrag),
+            HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, st.needFrag),
+            HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
         }, "\n")
 
         local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
@@ -667,13 +350,12 @@ task.spawn(function()
 end)
 
 -- ============================================================================
--- REALKID HOP (CHỈ DÙNG CHO BERRY KHI SV = 0 BERRY, VÀ CAKE PRINCE FARM FRAG)
+-- REALKID HOP & PRE-TWEEN CAKE PRINCE
 -- ============================================================================
 local function WriteCfg(ov)
     local cfg = HS:JSONDecode(BASE_CFG)
     for k, v in pairs(ov or {}) do cfg[k] = v end
-    cfg.SearchEnabled = true
-    cfg.MovementSpeed = TWEEN_SPEED
+    cfg.SearchEnabled = true -- Luôn luôn bật SearchEnabled của RealKidHop
     local path = "RealKidHop_" .. tostring(LP.UserId) .. ".json"
     if isfile and readfile and isfile(path) then
         local ok, raw = pcall(readfile, path)
@@ -686,48 +368,55 @@ local function WriteCfg(ov)
     if writefile then writefile(path, HS:JSONEncode(cfg)) end
 end
 
-local function StartRealKidBerry()
-    if S.RealKidRunning or not S.Run then return end
-    S.Mode, S.Note = "HOP BERRY (RK)", "SV không có Berry -> Chạy RealKidHop..."
-    WriteCfg({
-        Destination = "Berries",
-        BerryEnabled = true,
-        BossEnabled = false,
-        StoreEnabled = true,
-        SearchEnabled = true,
-        SearchPause = 10
-    })
-    task.wait(0.3)
-    if not S.Run or curMode ~= "BERRY" then return end
-    local ok = pcall(function() loadstring(game:HttpGet(HOP_URL))() end)
-    if ok and S.Run and curMode == "BERRY" then
-        S.RealKidRunning = true
-        S.Note = "RealKidHop đang tìm server có Berry..."
-    else
-        S.Note = "Lỗi tải RealKidHop -> Hop Low dự phòng..."
+local function PreTweenCake()
+    local char = LP.Character or LP.CharacterAdded:Wait()
+    local hum, hrp = char:WaitForChild("Humanoid"), char:WaitForChild("HumanoidRootPart")
+    if hum.Sit then hum.Sit = false end
+    local dist = (hrp.Position - POS_CAKE).Magnitude
+    if dist <= 15 then return end
+
+    S.Note = ("Bay tới Cake Prince (%.0fm)..."):format(dist)
+    S.Bv = Instance.new("BodyVelocity", hrp)
+    S.Bv.MaxForce, S.Bv.Velocity = Vector3.new(9e9, 9e9, 9e9), Vector3.zero
+    S.Nc = RunS.Stepped:Connect(function()
+        if S.Run and char.Parent then
+            for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
+        end
+    end)
+    S.Tw = TS:Create(hrp, TweenInfo.new(dist / 190, Enum.EasingStyle.Linear), { CFrame = CFrame.new(POS_CAKE) })
+    S.Tw:Play()
+    while S.Run and S.Tw.PlaybackState == Enum.PlaybackState.Playing do
+        if not char.Parent or hum.Health <= 0 or (hrp.Position - POS_CAKE).Magnitude <= 15 then break end
+        task.wait(0.1)
     end
+    CleanMove()
 end
 
-local function StartFragMode()
-    if curMode == "FRAG" or not S.Run then return end
-    curMode = "FRAG"
+local function RunMode(mode)
+    if not S.Run or curMode == mode then return end
+    curMode = mode
     S.RealKidRunning = false
-    S.Mode, S.Note = "FARM FRAG", "Bay tới Cake Prince (190 studs/s)..."
-    TweenTo(CFrame.new(POS_CAKE), 15)
-    if not S.Run then return end
-    S.Note = "Đang đánh Cake Prince..."
-    WriteCfg({
-        Destination = "Cake Prince",
-        BerryEnabled = false,
-        BossEnabled = true,
-        StoreEnabled = false,
-        SearchEnabled = true,
-        SearchPause = 5
-    })
-    task.wait(0.3)
-    if S.Run then
+
+    if mode == "BERRY" then
+        S.Mode, S.Note = "NHẶT BERRY", "Khởi chạy RealKidHop Berry..."
+        WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchEnabled = true, SearchPause = 10 })
+        task.wait(0.3)
+        if not S.Run then return end
         local ok = pcall(function() loadstring(game:HttpGet(HOP_URL))() end)
-        S.RealKidRunning = ok
+        if ok and S.Run and curMode == "BERRY" then
+            S.RealKidRunning = true
+            S.Note = "RealKid đang chạy -> Kiểm tra Berry SV..."
+        else
+            S.Note = "Lỗi tải RealKidHop -> Không được phép Hop Low"
+        end
+    elseif mode == "FRAG" then
+        S.Mode = "FARM FRAG"
+        PreTweenCake()
+        if not S.Run then return end
+        S.Note = "Đang đánh Cake Prince..."
+        WriteCfg({ Destination = "Cake Prince", BerryEnabled = false, BossEnabled = true, StoreEnabled = false, SearchEnabled = true, SearchPause = 5 })
+        task.wait(0.3)
+        if S.Run then pcall(function() loadstring(game:HttpGet(HOP_URL))() end) end
     end
 end
 
@@ -735,74 +424,56 @@ end
 -- LUỒNG CHÍNH
 -- ============================================================================
 task.spawn(function()
-    EnsureTeamSelected()
-    if not S.Run then return end
-
+    pcall(function() CommF:InvokeServer("SetTeam", "Marines") end)
     if game.PlaceId ~= 7449423635 and game.PlaceId ~= 100117331123089 then
-        S.Mode, S.Note = "CHUYỂN SEA 3", "Đang dịch chuyển tới Sea 3..."
+        S.Mode, S.Note = "CHUYỂN SEA 3", "Đang dịch chuyển..."
         pcall(function() CommF:InvokeServer("TravelZou") end)
         return
     end
 
-    task.wait(1.5)
-    while S.Run do
-        local st = GetStatus()
-        local svTot, svNorm, _, svNodes = ScanServerBerries()
-        lastSt, lastSvTot, lastSvByNorm, lastSvNodes = st, svTot, svNorm, svNodes
+    task.wait(2)
+    if not S.Run then return end
 
-        -- 1. Kiểm tra đã đủ 3 Haki chưa
-        if st.allHaki then
+    local st = lastSt or GetStatus()
+    if st.allHaki then
+        S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
+        return
+    elseif not st.enoughBerry then
+        RunMode("BERRY")
+        task.wait(3)
+        if ShouldHopLow(lastSt or st, lastSvTot, lastSvByNorm) then
+            return HopLow("SV có Berry nhưng không phù hợp")
+        end
+    elseif not st.enoughFrag then
+        RunMode("FRAG")
+    else
+        S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!"
+        return
+    end
+
+    while S.Run and not S.Hopping do
+        task.wait(1.5)
+        local cur = lastSt or GetStatus()
+        if cur.allHaki then
             S.RealKidRunning = false
-            S.Hopping = false
             S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
             break
-        end
-
-        -- 2. Tự Craft ngay nếu có màu Haki đủ Berry + Fragment
-        if #st.craftable > 0 then
-            S.RealKidRunning = false
-            S.Hopping = false
-            CleanMove()
-            TryCraftHaki(st)
-            task.wait(0.8)
-            continue
-        end
-
-        -- 3. Chưa đủ Berry -> Tự nhặt / Hop Low / RealKidHop
-        if not st.enoughBerry then
-            curMode = "BERRY"
-            local target = FindNeededBerryTarget(st, svNodes)
-            if target then
-                -- Server có Berry phù hợp -> Tự bay tới nhặt (Tween 190)
-                S.Hopping = false
-                CollectNeededBerry(st, target)
-            elseif svTot > 0 then
-                -- Server có Berry nhưng KHÔNG phù hợp -> Hop Low
-                if not S.Hopping then
-                    HopLow("SV có Berry nhưng không phù hợp")
-                end
+        elseif curMode == "BERRY" then
+            if cur.enoughBerry then
+                S.RealKidRunning = false
+                if not cur.enoughFrag then RunMode("FRAG") else S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!" end
+                break
+            elseif ShouldHopLow(cur, lastSvTot, lastSvByNorm) then
+                HopLow("SV có Berry nhưng không phù hợp")
+                break
+            elseif lastSvTot == 0 then
+                S.Note = "SV không có Berry -> Để RealKid tự hop..."
             else
-                -- Server không có Berry nào -> Chạy RealKidHop Berry
-                if not S.RealKidRunning and not S.Hopping then
-                    StartRealKidBerry()
-                else
-                    S.Note = "SV 0 Berry -> RealKidHop đang chuyển server..."
-                end
+                S.Note = "SV có Berry phù hợp -> RealKid đang nhặt..."
             end
-
-        -- 4. Đủ Berry nhưng thiếu Fragment -> Farm Frag (Cake Prince)
-        elseif not st.enoughFrag then
-            if curMode ~= "FRAG" then
-                StartFragMode()
-            else
-                S.Note = ("Đang farm Frag (%s / %s)..."):format(FmtNum(st.frags), FmtNum(st.needFrag))
-            end
-
-        -- 5. Đã đủ cả Berry & Frag (chờ vòng lặp Craft xử lý)
-        else
-            S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đang chuẩn bị craft Haki..."
+        elseif curMode == "FRAG" and cur.enoughBerry and cur.enoughFrag then
+            S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!"
+            break
         end
-
-        task.wait(1)
     end
 end)

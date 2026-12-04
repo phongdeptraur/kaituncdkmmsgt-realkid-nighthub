@@ -7,7 +7,7 @@ local TS, RunS, HS, CS = game:GetService("TweenService"), game:GetService("RunSe
 local RS = game:GetService("ReplicatedStorage")
 local CommF = RS:WaitForChild("Remotes"):WaitForChild("CommF_")
 
-local KEY = "TRAU_PREMIUM_1E212F637A5840B35E1B45EB81092CC463BC54702BDF8666"
+local KEY = "TRAU_PREMIUM_DC99208503F0EEA69F0A432B161E6F85431B46C2C10A5A8A"
 local GIT_URL = "https://raw.githubusercontent.com/phongdeptraur/kaituncdkmmsgt-realkid-nighthub/refs/heads/main/autoindra_old_nouse"
 local HOP_URL = "https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/RealKidHop.lua"
 local POS_CAKE = Vector3.new(-1762, 38, -11878)

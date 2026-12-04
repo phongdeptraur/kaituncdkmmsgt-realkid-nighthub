@@ -115,34 +115,37 @@ end
 local function EnsureTeamSelected()
     if LP.Team ~= nil then return end -- Đã chọn team rồi -> không chọn lại nữa
     S.Mode, S.Note = "CHỌN TEAM", "Đang chọn phe Marines..."
-    local pg = LP:WaitForChild("PlayerGui", 15)
+    local pg = LP:FindFirstChild("PlayerGui") or LP:WaitForChild("PlayerGui", 15)
     if pg then
         local t0 = os.clock()
-        while pg:FindFirstChild("LoadingScreen") and os.clock() - t0 < 15 do task.wait(0.2) end
-        local mainGui = pg:FindFirstChild("Main (minimal)") or pg:FindFirstChild("Main")
-        if mainGui then
-            local choose = mainGui:FindFirstChild("ChooseTeam")
-            if choose and choose.Visible then
-                local t1 = os.clock()
-                repeat
-                    pcall(function()
-                        local btn = choose:FindFirstChild("Container")
-                            and choose.Container:FindFirstChild("Marines")
-                            and choose.Container.Marines:FindFirstChild("Frame")
-                            and choose.Container.Marines.Frame:FindFirstChild("TextButton")
-                        if btn then FireButton(btn) end
-                        CommF:InvokeServer("SetTeam", "Marines")
-                    end)
-                    task.wait(0.5)
-                until not S.Run or LP.Team ~= nil or not choose.Parent or not choose.Visible or os.clock() - t1 > 8
-                GuiS.SelectedObject = nil
-                return
-            end
+        while S.Run and pg:FindFirstChild("LoadingScreen") and os.clock() - t0 < 15 do
+            task.wait(0.2)
         end
     end
-    if LP.Team == nil then
-        pcall(function() CommF:InvokeServer("SetTeam", "Marines") end)
+
+    local t1 = os.clock()
+    while S.Run and LP.Team == nil and os.clock() - t1 < 12 do
+        pcall(function()
+            CommF:InvokeServer("SetTeam2", "Marines")
+        end)
+        if LP.Team ~= nil then break end
+
+        if pg then
+            local mainGui = pg:FindFirstChild("Main (minimal)") or pg:FindFirstChild("Main")
+            local choose = mainGui and mainGui:FindFirstChild("ChooseTeam")
+            if choose and choose.Visible then
+                pcall(function()
+                    local btn = choose:FindFirstChild("Container")
+                        and choose.Container:FindFirstChild("Marines")
+                        and choose.Container.Marines:FindFirstChild("Frame")
+                        and choose.Container.Marines.Frame:FindFirstChild("TextButton")
+                    if btn then FireButton(btn) end
+                end)
+            end
+        end
+        task.wait(0.25)
     end
+    pcall(function() GuiS.SelectedObject = nil end)
 end
 
 -- ============================================================================

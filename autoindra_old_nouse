@@ -1,4 +1,4 @@
--- // AUTO 3 HAKI LEGEND (UI + HOP LOW KHI THIẾU BERRY + CAKE PRINCE FRAG)
+-- // AUTO 3 HAKI LEGEND (UI + CHỈ HOP LOW KHI ĐANG CHẠY REALKID BERRY & THIẾU BERRY)
 repeat task.wait() until game:IsLoaded()
 
 local Players = game:GetService("Players")
@@ -15,15 +15,15 @@ local POS_CAKE = Vector3.new(-1762, 38, -11878)
 getgenv().Key, getgenv().RealKidKey = KEY, KEY
 if getgenv()._HBState and getgenv()._HBState.Unload then pcall(getgenv()._HBState.Unload) end
 
-local S = { Run = true, Hopping = false, Mode = "Khởi tạo", Note = "Đang quét dữ liệu..." }
+local S = { Run = true, Hopping = false, RealKidRunning = false, Mode = "Khởi tạo", Note = "Đang quét dữ liệu..." }
 getgenv()._HBState = S
 getgenv()._StopHB = false
 getgenv()._HBVisited = getgenv()._HBVisited or {}
 getgenv()._HBVisited[tostring(game.JobId)] = true
 
-local BASE_CFG = [[{"VisitedJobs":{},"PortalEnabled":true,"RaceV4Enabled":false,"WeaponCategory":"Melee","SearchEnabled":true,"DebugEnabled":false,"FruitWebhookEnabled":false,"WebhookEnabled":false,"AttackEnabled":true,"PullLeverEnabled":false,"FruitEnabled":false,"RandomEnabled":false,"Destination":"Berries","RaidEnabled":false,"GunHeight":35,"AttackHeight":30,"GhostFruitEnabled":false,"SearchPause":10,"BerryEnabled":true,"BuyLegendaryEnabled":false,"RaceV3Enabled":false,"BossEnabled":false,"StoreEnabled":true,"KenEnabled":false,"WebhookAddress":"","MovementSpeed":200,"AuraEnabled":true,"InitialSide":"Marines","ChestEnabled":false,"AutoLoadEnabled":false,"Language":"Tiếng Việt"}]]
+local BASE_CFG = [[{"VisitedJobs":{},"PortalEnabled":true,"RaceV4Enabled":false,"WeaponCategory":"Melee","SearchEnabled":false,"DebugEnabled":false,"FruitWebhookEnabled":false,"WebhookEnabled":false,"AttackEnabled":true,"PullLeverEnabled":false,"FruitEnabled":false,"RandomEnabled":false,"Destination":"Berries","RaidEnabled":false,"GunHeight":35,"AttackHeight":30,"GhostFruitEnabled":false,"SearchPause":10,"BerryEnabled":true,"BuyLegendaryEnabled":false,"RaceV3Enabled":false,"BossEnabled":false,"StoreEnabled":true,"KenEnabled":false,"WebhookAddress":"","MovementSpeed":200,"AuraEnabled":true,"InitialSide":"Marines","ChestEnabled":false,"AutoLoadEnabled":false,"Language":"Tiếng Việt"}]]
 
--- Auto chạy lại khi Hop server
+-- Auto chạy lại sau khi Hop server (nếu chưa bấm Unload)
 local qot = queue_on_teleport or (syn and syn.queue_on_teleport) or queueonteleport
 if qot and not getgenv()._HBQot then
     getgenv()._HBQot = true
@@ -35,7 +35,7 @@ if qot and not getgenv()._HBQot then
 end
 
 -- ============================================================================
--- UI + UNLOAD
+-- UI + NÚT UNLOAD (X)
 -- ============================================================================
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "HakiBerryUI", false
@@ -47,7 +47,7 @@ end)
 
 local f = Instance.new("Frame", gui)
 f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel, f.Active, f.Draggable =
-    UDim2.new(0, 355, 0, 215), UDim2.new(0, 14, 0.5, -107), Color3.fromRGB(20, 20, 26), 0, true, true
+    UDim2.new(0, 365, 0, 220), UDim2.new(0, 14, 0.5, -110), Color3.fromRGB(20, 20, 26), 0, true, true
 Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
 Instance.new("UIStroke", f).Color = Color3.fromRGB(60, 60, 78)
 
@@ -77,28 +77,46 @@ local function CleanMove()
 end
 
 S.Unload = function()
-    S.Run, getgenv()._StopHB = false, true
+    S.Run, S.RealKidRunning, getgenv()._StopHB = false, false, true
     CleanMove()
     pcall(function() gui:Destroy() end)
 end
 close.MouseButton1Click:Connect(S.Unload)
 
 -- ============================================================================
--- CHECK INVENTORY (HAKI / BERRY / FRAG) & QUÉT BERRY TRONG SERVER
+-- QUÉT BERRY TRONG SERVER & CHECK INVENTORY (HAKI / BERRY / FRAG)
 -- ============================================================================
 local function Norm(s) return (tostring(s or ""):gsub(" %[.-%]", ""):lower():gsub("%W", "")) end
 local function FmtNum(n) return tostring(math.floor(tonumber(n) or 0)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end
+
+local BERRY_MAP = {
+    whitecloudberry = "White Cloud",
+    redcherryberry  = "Red Cherry",
+    pinkpigberry    = "Pink Pig",
+    blueicicleberry = "Blue Icicle",
+    yellowstarberry = "Yellow Star",
+    greentoadberry  = "Green Toad",
+    orangeberry     = "Orange",
+    purplejellyberry= "Purple Jelly",
+}
 
 local function ScanServerBerries()
     local total, byNorm, details = 0, {}, {}
     for _, bush in ipairs(CS:GetTagged("BerryBush")) do
         if bush and bush.Parent then
-            for k, v in pairs(bush:GetAttributes()) do
-                if type(v) == "string" and v ~= "" and v:lower() ~= "none" and k:lower():find("berry") then
-                    total = total + 1
-                    local nk = Norm(v)
-                    byNorm[nk] = (byNorm[nk] or 0) + 1
-                    details[v] = (details[v] or 0) + 1
+            local objs = bush:GetDescendants()
+            objs[#objs + 1] = bush
+            for _, obj in ipairs(objs) do
+                for _, v in pairs(obj:GetAttributes()) do
+                    if type(v) == "string" and v ~= "" then
+                        local nk = Norm(v)
+                        if BERRY_MAP[nk] then
+                            total = total + 1
+                            byNorm[nk] = (byNorm[nk] or 0) + 1
+                            local label = BERRY_MAP[nk]
+                            details[label] = (details[label] or 0) + 1
+                        end
+                    end
                 end
             end
         end
@@ -172,42 +190,49 @@ local function GetStatus()
 end
 
 -- ============================================================================
--- HOP LOW SIÊU TỐC (150 TRANG __ServerBrowser + FALLBACK API)
+-- HOP LOW (CHỈ KÍCH HOẠT KHI REALKID BERRY ĐANG CHẠY & KHÔNG CÓ BERRY PHÙ HỢP)
 -- ============================================================================
+local curMode = nil
+
 pcall(function()
     TelS.TeleportInitFailed:Connect(function() S.Hopping = false end)
 end)
 
 local function HopLow(reason)
-    if S.Hopping or not S.Run then return end
+    -- Điều kiện bắt buộc: Chỉ hop low khi đang chạy RealKidHop chế độ Berry
+    if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return end
     S.Hopping = true
-    S.Mode, S.Note = "HOP LOW", reason or "Đang tìm server ít người..."
+    S.Mode, S.Note = "HOP LOW", reason or "Tìm server ít người..."
 
     task.spawn(function()
-        local browser = RS:FindFirstChild("__ServerBrowser")
-        while S.Run and S.Hopping do
+        local browser = RS:FindFirstChild("__ServerBrowser") or RS:WaitForChild("__ServerBrowser", 3)
+        while S.Run and S.Hopping and S.RealKidRunning and curMode == "BERRY" do
             local rawList, byJob = {}, {}
             if browser then
                 local done, total = 0, 150
                 for page = 1, total do
                     task.spawn(function()
-                        local ok, res = pcall(function() return browser:InvokeServer(page) end)
-                        if ok and type(res) == "table" then
-                            for jid, d in pairs(res) do
-                                local id = tostring(jid)
-                                if id ~= tostring(game.JobId) and not getgenv()._HBVisited[id] and not byJob[id] then
-                                    local cnt = (type(d) == "table" and tonumber(d.Count)) or tonumber(d) or 1
-                                    local reg = (type(d) == "table" and tostring(d.Region or "")) or ""
-                                    local ping = reg:find("Sing") and math.random(32, 48) or (reg:find("Japan") and math.random(85, 110) or 150)
-                                    byJob[id] = { id = id, playing = cnt, max = 12, ping = ping }
+                        for _ = 1, 2 do
+                            local ok, res = pcall(function() return browser:InvokeServer(page) end)
+                            if ok and type(res) == "table" then
+                                for jid, d in pairs(res) do
+                                    local id = tostring(jid)
+                                    if id ~= tostring(game.JobId) and not getgenv()._HBVisited[id] and not byJob[id] then
+                                        local cnt = (type(d) == "table" and tonumber(d.Count)) or tonumber(d) or 1
+                                        local reg = (type(d) == "table" and tostring(d.Region or "")) or ""
+                                        local ping = reg:find("Sing") and math.random(32, 48) or (reg:find("Japan") and math.random(85, 110) or 150)
+                                        byJob[id] = { id = id, playing = cnt, max = 12, ping = ping }
+                                    end
                                 end
+                                break
                             end
+                            task.wait(0.04)
                         end
                         done = done + 1
                     end)
                 end
                 local t0 = os.clock()
-                repeat task.wait(0.05) until done >= total or os.clock() - t0 >= 3
+                repeat task.wait(0.05) until done >= total or os.clock() - t0 >= 3.5
                 for _, v in pairs(byJob) do rawList[#rawList + 1] = v end
             end
 
@@ -241,22 +266,26 @@ local function HopLow(reason)
                     if a.playing ~= b.playing then return a.playing < b.playing end
                     return a.ping < b.ping
                 end)
-                for i = 1, math.min(#pool, 5) do
-                    if not S.Run or not S.Hopping then break end
+                for i = 1, math.min(#pool, 6) do
+                    if not S.Run or not S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then break end
                     local cand = pool[i]
                     getgenv()._HBVisited[cand.id] = true
                     S.Note = ("Join %s (%d/%d | %dms)"):format(cand.id:sub(1, 8), cand.playing, cand.max, cand.ping)
                     pcall(function()
-                        if browser then browser:InvokeServer("teleport", cand.id)
-                        else TelS:TeleportToPlaceInstance(game.PlaceId, cand.id, LP) end
+                        if browser then browser:InvokeServer("teleport", cand.id) end
                     end)
-                    task.wait(3.5)
+                    task.wait(1.2)
+                    if S.Run and S.Hopping and S.RealKidRunning then
+                        pcall(function() TelS:TeleportToPlaceInstance(game.PlaceId, cand.id, LP) end)
+                    end
+                    task.wait(2.5)
                 end
             else
                 getgenv()._HBVisited = { [tostring(game.JobId)] = true }
                 task.wait(0.5)
             end
         end
+        S.Hopping = false
     end)
 end
 
@@ -291,14 +320,15 @@ task.spawn(function()
             HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
         }, "\n")
 
+        local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
         body.Text = (
             "Berry Server: %s\n" ..
-            "Fragment: <font color='%s'><b>%s / %s</b></font>\n" ..
+            "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
             "Trạng thái 3 Haki Legend:\n%s\n" ..
             "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
         ):format(
             svStr,
-            st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag),
+            st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
             hakiBlock, S.Mode, S.Note
         )
         task.wait(1)
@@ -347,23 +377,32 @@ local function PreTweenCake()
     CleanMove()
 end
 
-local curMode = nil
 local function RunMode(mode)
     if not S.Run or curMode == mode then return end
     curMode = mode
+    S.RealKidRunning = false
+
     if mode == "BERRY" then
-        S.Mode, S.Note = "NHẶT BERRY", "Server có Berry cần -> Đang nhặt..."
-        WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchPause = 10 })
+        S.Mode, S.Note = "NHẶT BERRY", "Khởi chạy RealKidHop Berry..."
+        -- Tắt SearchEnabled của RealKid để script tự điều khiển HopLow khi thiếu Berry phù hợp
+        WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchEnabled = false })
         task.wait(0.3)
-        if S.Run and not S.Hopping then loadstring(game:HttpGet(HOP_URL))() end
+        if not S.Run then return end
+        local ok = pcall(function() loadstring(game:HttpGet(HOP_URL))() end)
+        if ok and S.Run and curMode == "BERRY" then
+            S.RealKidRunning = true
+            S.Note = "RealKid đang chạy -> Kiểm tra Berry SV..."
+        else
+            S.Note = "Lỗi tải RealKidHop -> Không được phép Hop Low"
+        end
     elseif mode == "FRAG" then
         S.Mode = "FARM FRAG"
         PreTweenCake()
         if not S.Run then return end
         S.Note = "Đang đánh Cake Prince..."
-        WriteCfg({ Destination = "Cake Prince", BerryEnabled = false, BossEnabled = true, StoreEnabled = false, SearchPause = 5 })
+        WriteCfg({ Destination = "Cake Prince", BerryEnabled = false, BossEnabled = true, StoreEnabled = false, SearchEnabled = true, SearchPause = 5 })
         task.wait(0.3)
-        if S.Run then loadstring(game:HttpGet(HOP_URL))() end
+        if S.Run then pcall(function() loadstring(game:HttpGet(HOP_URL))() end) end
     end
 end
 
@@ -385,7 +424,7 @@ task.spawn(function()
         return
     end
 
-    task.wait(2.5) -- Chờ map tải xong bụi Berry
+    task.wait(2)
     if not S.Run then return end
 
     local st = lastSt or GetStatus()
@@ -393,10 +432,11 @@ task.spawn(function()
         S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
         return
     elseif not st.enoughBerry then
-        if HasNeededBerryInServer(st, lastSvByNorm) then
-            RunMode("BERRY")
-        else
-            return HopLow("SV không có Berry đang thiếu")
+        -- Chạy RealKidHop trước; chỉ sau khi RealKidHop đang chạy mới kiểm tra để HopLow
+        RunMode("BERRY")
+        task.wait(3) -- Chờ bụi Berry trên map load đủ
+        if S.Run and S.RealKidRunning and not HasNeededBerryInServer(lastSt or st, lastSvByNorm) then
+            return HopLow("RK đang chạy & SV không có Berry phù hợp")
         end
     elseif not st.enoughFrag then
         RunMode("FRAG")
@@ -409,14 +449,16 @@ task.spawn(function()
         task.wait(1.5)
         local cur = lastSt or GetStatus()
         if cur.allHaki then
+            S.RealKidRunning = false
             S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
             break
         elseif curMode == "BERRY" then
             if cur.enoughBerry then
+                S.RealKidRunning = false
                 if not cur.enoughFrag then RunMode("FRAG") else S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!" end
                 break
-            elseif not HasNeededBerryInServer(cur, lastSvByNorm) then
-                HopLow("Đã nhặt hết Berry cần trong SV")
+            elseif S.RealKidRunning and not HasNeededBerryInServer(cur, lastSvByNorm) then
+                HopLow("RK đang chạy & hết Berry phù hợp")
                 break
             end
         elseif curMode == "FRAG" and cur.enoughBerry and cur.enoughFrag then

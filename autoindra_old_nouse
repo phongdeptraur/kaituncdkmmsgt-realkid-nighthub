@@ -1,9 +1,9 @@
--- // AUTO 3 HAKI LEGEND (UI + CHỈ HOP LOW KHI REALKID CHẠY & SV CÓ BERRY NHƯNG KHÔNG PHÙ HỢP)
+-- // AUTO 3 HAKI LEGEND (UI + SEARCHENABLED LUÔN BẬT + HOP LOW QUA __SERVERBROWSER)
 repeat task.wait() until game:IsLoaded()
 
 local Players = game:GetService("Players")
 local LP = Players.LocalPlayer or Players.PlayerAdded:Wait()
-local TS, RunS, HS, CS, TelS = game:GetService("TweenService"), game:GetService("RunService"), game:GetService("HttpService"), game:GetService("CollectionService"), game:GetService("TeleportService")
+local TS, RunS, HS, CS = game:GetService("TweenService"), game:GetService("RunService"), game:GetService("HttpService"), game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
 local CommF = RS:WaitForChild("Remotes"):WaitForChild("CommF_")
 
@@ -190,9 +190,20 @@ local function GetStatus()
 end
 
 -- ============================================================================
--- ĐIỀU KIỆN HOP LOW & XỬ LÝ HOP LOW SIÊU TỐC
+-- TELEPORT JOB ID QUA __SERVERBROWSER & HOP LOW
 -- ============================================================================
 local curMode = nil
+
+local function TeleportToJob(JOB_ID)
+    if JOB_ID and JOB_ID ~= "" and JOB_ID ~= tostring(game.JobId) then
+        pcall(function()
+            local browser = RS:FindFirstChild("__ServerBrowser") or RS:WaitForChild("__ServerBrowser", 3)
+            if browser then
+                browser:InvokeServer("teleport", JOB_ID)
+            end
+        end)
+    end
+end
 
 local function HasNeededBerryInServer(st, svNorm)
     for k in pairs((st and st.needBerries) or {}) do
@@ -201,17 +212,12 @@ local function HasNeededBerryInServer(st, svNorm)
     return false
 end
 
--- Chỉ trả về true khi: RealKid đang chạy chế độ Berry + SV ĐANG CÓ berry (>0) + KHÔNG CÓ berry phù hợp
 local function ShouldHopLow(st, svTot, svNorm)
     if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return false end
     if not st or st.allHaki or st.enoughBerry then return false end
     if (svTot or 0) <= 0 then return false end
     return not HasNeededBerryInServer(st, svNorm)
 end
-
-pcall(function()
-    TelS.TeleportInitFailed:Connect(function() S.Hopping = false end)
-end)
 
 local function HopLow(reason)
     if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return end
@@ -285,14 +291,8 @@ local function HopLow(reason)
                     local cand = pool[i]
                     getgenv()._HBVisited[cand.id] = true
                     S.Note = ("Join %s (%d/%d | %dms)"):format(cand.id:sub(1, 8), cand.playing, cand.max, cand.ping)
-                    pcall(function()
-                        if browser then browser:InvokeServer("teleport", cand.id) end
-                    end)
-                    task.wait(1.2)
-                    if S.Run and S.Hopping and S.RealKidRunning then
-                        pcall(function() TelS:TeleportToPlaceInstance(game.PlaceId, cand.id, LP) end)
-                    end
-                    task.wait(2.5)
+                    TeleportToJob(cand.id)
+                    task.wait(3.5)
                 end
             else
                 getgenv()._HBVisited = { [tostring(game.JobId)] = true }
@@ -355,6 +355,7 @@ end)
 local function WriteCfg(ov)
     local cfg = HS:JSONDecode(BASE_CFG)
     for k, v in pairs(ov or {}) do cfg[k] = v end
+    cfg.SearchEnabled = true -- Luôn luôn bật SearchEnabled của RealKidHop
     local path = "RealKidHop_" .. tostring(LP.UserId) .. ".json"
     if isfile and readfile and isfile(path) then
         local ok, raw = pcall(readfile, path)
@@ -398,7 +399,6 @@ local function RunMode(mode)
 
     if mode == "BERRY" then
         S.Mode, S.Note = "NHẶT BERRY", "Khởi chạy RealKidHop Berry..."
-        -- Giữ SearchEnabled = true để nếu SV không có Berry (0 quả), RealKid tự hop
         WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchEnabled = true, SearchPause = 10 })
         task.wait(0.3)
         if not S.Run then return end
@@ -440,7 +440,7 @@ task.spawn(function()
         return
     elseif not st.enoughBerry then
         RunMode("BERRY")
-        task.wait(3) -- Chờ map tải xong bụi Berry
+        task.wait(3)
         if ShouldHopLow(lastSt or st, lastSvTot, lastSvByNorm) then
             return HopLow("SV có Berry nhưng không phù hợp")
         end

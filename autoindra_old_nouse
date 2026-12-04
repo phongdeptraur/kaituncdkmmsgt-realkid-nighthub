@@ -1,4 +1,4 @@
--- // AUTO 3 HAKI LEGEND (UI + CHỈ HOP LOW KHI ĐANG CHẠY REALKID BERRY & THIẾU BERRY)
+-- // AUTO 3 HAKI LEGEND (UI + CHỈ HOP LOW KHI REALKID CHẠY & SV CÓ BERRY NHƯNG KHÔNG PHÙ HỢP)
 repeat task.wait() until game:IsLoaded()
 
 local Players = game:GetService("Players")
@@ -21,7 +21,7 @@ getgenv()._StopHB = false
 getgenv()._HBVisited = getgenv()._HBVisited or {}
 getgenv()._HBVisited[tostring(game.JobId)] = true
 
-local BASE_CFG = [[{"VisitedJobs":{},"PortalEnabled":true,"RaceV4Enabled":false,"WeaponCategory":"Melee","SearchEnabled":false,"DebugEnabled":false,"FruitWebhookEnabled":false,"WebhookEnabled":false,"AttackEnabled":true,"PullLeverEnabled":false,"FruitEnabled":false,"RandomEnabled":false,"Destination":"Berries","RaidEnabled":false,"GunHeight":35,"AttackHeight":30,"GhostFruitEnabled":false,"SearchPause":10,"BerryEnabled":true,"BuyLegendaryEnabled":false,"RaceV3Enabled":false,"BossEnabled":false,"StoreEnabled":true,"KenEnabled":false,"WebhookAddress":"","MovementSpeed":200,"AuraEnabled":true,"InitialSide":"Marines","ChestEnabled":false,"AutoLoadEnabled":false,"Language":"Tiếng Việt"}]]
+local BASE_CFG = [[{"VisitedJobs":{},"PortalEnabled":true,"RaceV4Enabled":false,"WeaponCategory":"Melee","SearchEnabled":true,"DebugEnabled":false,"FruitWebhookEnabled":false,"WebhookEnabled":false,"AttackEnabled":true,"PullLeverEnabled":false,"FruitEnabled":false,"RandomEnabled":false,"Destination":"Berries","RaidEnabled":false,"GunHeight":35,"AttackHeight":30,"GhostFruitEnabled":false,"SearchPause":10,"BerryEnabled":true,"BuyLegendaryEnabled":false,"RaceV3Enabled":false,"BossEnabled":false,"StoreEnabled":true,"KenEnabled":false,"WebhookAddress":"","MovementSpeed":200,"AuraEnabled":true,"InitialSide":"Marines","ChestEnabled":false,"AutoLoadEnabled":false,"Language":"Tiếng Việt"}]]
 
 -- Auto chạy lại sau khi Hop server (nếu chưa bấm Unload)
 local qot = queue_on_teleport or (syn and syn.queue_on_teleport) or queueonteleport
@@ -90,14 +90,14 @@ local function Norm(s) return (tostring(s or ""):gsub(" %[.-%]", ""):lower():gsu
 local function FmtNum(n) return tostring(math.floor(tonumber(n) or 0)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end
 
 local BERRY_MAP = {
-    whitecloudberry = "White Cloud",
-    redcherryberry  = "Red Cherry",
-    pinkpigberry    = "Pink Pig",
-    blueicicleberry = "Blue Icicle",
-    yellowstarberry = "Yellow Star",
-    greentoadberry  = "Green Toad",
-    orangeberry     = "Orange",
-    purplejellyberry= "Purple Jelly",
+    whitecloudberry  = "White Cloud",
+    redcherryberry   = "Red Cherry",
+    pinkpigberry     = "Pink Pig",
+    blueicicleberry  = "Blue Icicle",
+    yellowstarberry  = "Yellow Star",
+    greentoadberry   = "Green Toad",
+    orangeberry      = "Orange",
+    purplejellyberry = "Purple Jelly",
 }
 
 local function ScanServerBerries()
@@ -107,13 +107,13 @@ local function ScanServerBerries()
             local objs = bush:GetDescendants()
             objs[#objs + 1] = bush
             for _, obj in ipairs(objs) do
-                for _, v in pairs(obj:GetAttributes()) do
-                    if type(v) == "string" and v ~= "" then
+                for k, v in pairs(obj:GetAttributes()) do
+                    if type(v) == "string" and v ~= "" and v:lower() ~= "none" then
                         local nk = Norm(v)
-                        if BERRY_MAP[nk] then
+                        if BERRY_MAP[nk] or (k:lower():find("berry") and nk:find("berry")) then
                             total = total + 1
                             byNorm[nk] = (byNorm[nk] or 0) + 1
-                            local label = BERRY_MAP[nk]
+                            local label = BERRY_MAP[nk] or v
                             details[label] = (details[label] or 0) + 1
                         end
                     end
@@ -190,16 +190,30 @@ local function GetStatus()
 end
 
 -- ============================================================================
--- HOP LOW (CHỈ KÍCH HOẠT KHI REALKID BERRY ĐANG CHẠY & KHÔNG CÓ BERRY PHÙ HỢP)
+-- ĐIỀU KIỆN HOP LOW & XỬ LÝ HOP LOW SIÊU TỐC
 -- ============================================================================
 local curMode = nil
+
+local function HasNeededBerryInServer(st, svNorm)
+    for k in pairs((st and st.needBerries) or {}) do
+        if (svNorm[k] or 0) > 0 then return true end
+    end
+    return false
+end
+
+-- Chỉ trả về true khi: RealKid đang chạy chế độ Berry + SV ĐANG CÓ berry (>0) + KHÔNG CÓ berry phù hợp
+local function ShouldHopLow(st, svTot, svNorm)
+    if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return false end
+    if not st or st.allHaki or st.enoughBerry then return false end
+    if (svTot or 0) <= 0 then return false end
+    return not HasNeededBerryInServer(st, svNorm)
+end
 
 pcall(function()
     TelS.TeleportInitFailed:Connect(function() S.Hopping = false end)
 end)
 
 local function HopLow(reason)
-    -- Điều kiện bắt buộc: Chỉ hop low khi đang chạy RealKidHop chế độ Berry
     if not S.Run or S.Hopping or not S.RealKidRunning or curMode ~= "BERRY" then return end
     S.Hopping = true
     S.Mode, S.Note = "HOP LOW", reason or "Tìm server ít người..."
@@ -303,12 +317,12 @@ local function HakiLine(name, owned, curB, reqB, bName, curF, needF)
     end
 end
 
-local lastSt, lastSvByNorm = nil, {}
+local lastSt, lastSvTot, lastSvByNorm = nil, 0, {}
 task.spawn(function()
     while S.Run do
         local st = GetStatus()
         local svTot, svNorm, svList = ScanServerBerries()
-        lastSt, lastSvByNorm = st, svNorm
+        lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
 
         local svStr = svTot > 0
             and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
@@ -384,8 +398,8 @@ local function RunMode(mode)
 
     if mode == "BERRY" then
         S.Mode, S.Note = "NHẶT BERRY", "Khởi chạy RealKidHop Berry..."
-        -- Tắt SearchEnabled của RealKid để script tự điều khiển HopLow khi thiếu Berry phù hợp
-        WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchEnabled = false })
+        -- Giữ SearchEnabled = true để nếu SV không có Berry (0 quả), RealKid tự hop
+        WriteCfg({ Destination = "Berries", BerryEnabled = true, BossEnabled = false, StoreEnabled = true, SearchEnabled = true, SearchPause = 10 })
         task.wait(0.3)
         if not S.Run then return end
         local ok = pcall(function() loadstring(game:HttpGet(HOP_URL))() end)
@@ -404,13 +418,6 @@ local function RunMode(mode)
         task.wait(0.3)
         if S.Run then pcall(function() loadstring(game:HttpGet(HOP_URL))() end) end
     end
-end
-
-local function HasNeededBerryInServer(st, svNorm)
-    for k in pairs(st.needBerries or {}) do
-        if (svNorm[k] or 0) > 0 then return true end
-    end
-    return false
 end
 
 -- ============================================================================
@@ -432,11 +439,10 @@ task.spawn(function()
         S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
         return
     elseif not st.enoughBerry then
-        -- Chạy RealKidHop trước; chỉ sau khi RealKidHop đang chạy mới kiểm tra để HopLow
         RunMode("BERRY")
-        task.wait(3) -- Chờ bụi Berry trên map load đủ
-        if S.Run and S.RealKidRunning and not HasNeededBerryInServer(lastSt or st, lastSvByNorm) then
-            return HopLow("RK đang chạy & SV không có Berry phù hợp")
+        task.wait(3) -- Chờ map tải xong bụi Berry
+        if ShouldHopLow(lastSt or st, lastSvTot, lastSvByNorm) then
+            return HopLow("SV có Berry nhưng không phù hợp")
         end
     elseif not st.enoughFrag then
         RunMode("FRAG")
@@ -457,9 +463,13 @@ task.spawn(function()
                 S.RealKidRunning = false
                 if not cur.enoughFrag then RunMode("FRAG") else S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!" end
                 break
-            elseif S.RealKidRunning and not HasNeededBerryInServer(cur, lastSvByNorm) then
-                HopLow("RK đang chạy & hết Berry phù hợp")
+            elseif ShouldHopLow(cur, lastSvTot, lastSvByNorm) then
+                HopLow("SV có Berry nhưng không phù hợp")
                 break
+            elseif lastSvTot == 0 then
+                S.Note = "SV không có Berry -> Để RealKid tự hop..."
+            else
+                S.Note = "SV có Berry phù hợp -> RealKid đang nhặt..."
             end
         elseif curMode == "FRAG" and cur.enoughBerry and cur.enoughFrag then
             S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!"

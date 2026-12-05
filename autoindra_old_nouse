@@ -358,38 +358,42 @@ end
 local lastSt, lastSvTot, lastSvByNorm = nil, 0, {}
 task.spawn(function()
     while S.Run do
-        local okUi, st = pcall(GetStatus, false)
-        if okUi and st then
-            local svTot, svNorm, svList = ScanServerBerries()
-            lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
+        if isDataReady then
+            local okUi, st = pcall(GetStatus, false)
+            if okUi and st and st.loaded then
+                local svTot, svNorm, svList = ScanServerBerries()
+                lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
 
-            local svStr = svTot > 0
-                and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
-                or "<font color='#9ca3af'>0 quả (Không có)</font>"
+                local svStr = svTot > 0
+                    and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
+                    or "<font color='#9ca3af'>0 quả (Không có)</font>"
 
-            local hakiBlock = table.concat({
-                HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, st.needFrag),
-                HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, st.needFrag),
-                HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
-            }, "\n")
+                local hakiBlock = table.concat({
+                    HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, st.needFrag),
+                    HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, st.needFrag),
+                    HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
+                }, "\n")
 
-            local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
-            body.Text = (
-                "Berry Server: %s\n" ..
-                "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
-                "Trạng thái 3 Haki Legend:\n%s\n" ..
-                "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
-            ):format(
-                svStr,
-                st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
-                hakiBlock, S.Mode, S.Note
-            )
+                local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
+                body.Text = (
+                    "Berry Server: %s\n" ..
+                    "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
+                    "Trạng thái 3 Haki Legend:\n%s\n" ..
+                    "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
+                ):format(
+                    svStr,
+                    st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
+                    hakiBlock, S.Mode, S.Note
+                )
+            end
+        else
+            body.Text = ("<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"):format(S.Mode, S.Note)
         end
         task.wait(1)
     end
 end)
 
--- ============================================================================
+            -- ============================================================================
 -- REALKID HOP & PRE-TWEEN CAKE PRINCE
 -- ============================================================================
 local function WriteCfg(ov)
@@ -466,13 +470,43 @@ end
 -- ============================================================================
 -- LUỒNG CHÍNH
 -- ============================================================================
-task.spawn(function()
-    S.Mode, S.Note = "KHỞI TẠO", "Đang chọn team & chờ dữ liệu game..."
-    while S.Run and (LP.Team == nil or tostring(LP.Team) == "Neutral") do
-        pcall(function() CommF:InvokeServer("SetTeam2", "Marines") end)
-        pcall(function() CommF:InvokeServer("SetTeam", "Marines") end)
-        task.wait(0.5)
+local function SelectMarinesTeam()
+    S.Mode, S.Note = "CHỌN TEAM", "Đang chọn team Marines..."
+    getgenv().Team = "Marines"
+    while S.Run and (LP.Team == nil or tostring(LP.Team) == "Neutral" or tostring(LP.Team) == "") do
+        task.spawn(function()
+            pcall(function() CommF:InvokeServer("SetTeam2", "Marines") end)
+        end)
+        pcall(function()
+            local pg = LP:FindFirstChild("PlayerGui")
+            if not pg then return end
+            for _, uiName in ipairs({ "Main", "Main (minimal)" }) do
+                local mainGui = pg:FindFirstChild(uiName)
+                local chooseTeam = mainGui and mainGui:FindFirstChild("ChooseTeam")
+                local container = chooseTeam and chooseTeam:FindFirstChild("Container")
+                local marines = container and container:FindFirstChild("Marines")
+                local frame = marines and marines:FindFirstChild("Frame")
+                local btn = frame and (frame:FindFirstChild("TextButton") or frame:FindFirstChildOfClass("TextButton"))
+                if btn then
+                    if getconnections then
+                        for _, sig in ipairs({ btn.MouseButton1Click, btn.Activated }) do
+                            for _, conn in ipairs(getconnections(sig)) do
+                                pcall(function() conn.Function() end)
+                            end
+                        end
+                    elseif firesignal then
+                        firesignal(btn.MouseButton1Click)
+                    end
+                end
+            end
+        end)
+        task.wait(0.4)
     end
+end
+
+task.spawn(function()
+    SelectMarinesTeam()
+    if not S.Run then return end
 
     if game.PlaceId ~= 7449423635 and game.PlaceId ~= 100117331123089 then
         S.Mode, S.Note = "CHUYỂN SEA 3", "Đang dịch chuyển..."
@@ -480,23 +514,26 @@ task.spawn(function()
         return
     end
 
-    -- Chờ nhân vật, Data (Fragments) và dữ liệu kho Berry từ server tải xong hoàn toàn
+    -- Đợi Character, HumanoidRootPart, Data.Fragments và kho đồ tải hoàn tất sau khi vào team
+    S.Mode, S.Note = "ĐỒNG BỘ DỮ LIỆU", "Đang tải nhân vật & kho Berry..."
     local st = nil
     local waitStart = os.clock()
     while S.Run and (os.clock() - waitStart < 20) do
+        local char = LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
         local data = LP:FindFirstChild("Data")
         local hasFrag = data and (data:FindFirstChild("Fragments") or data:FindFirstChild("Fragment"))
-        if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and hasFrag then
+        if char and char:FindFirstChild("HumanoidRootPart") and hum and hum.Health > 0 and hasFrag then
             st = GetStatus(true)
-            if st and st.loaded then
+            -- Đảm bảo server đã trả dữ liệu thật (đủ Berry hoặc có vật phẩm/Berry trong kho)
+            if st and st.loaded and (st.enoughBerry or (st.bW + st.bR + st.bP > 0) or (os.clock() - waitStart >= 4.0)) then
                 break
             end
         end
-        S.Note = "Đang chờ server trả dữ liệu Berry & Frag..."
         task.wait(0.5)
     end
 
-    st = st or GetStatus(true)
+    st = GetStatus(true)
     isDataReady = true
     lastSt = st
     if not S.Run then return end

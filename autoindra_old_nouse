@@ -127,41 +127,55 @@ local function ScanServerBerries()
     return total, byNorm, list
 end
 
-local function GetStatus()
+local cachedRemoteItems, lastRemoteFetch = {}, 0
+local function GetStatus(forceRemote)
     local c, ids = {}, {}
     pcall(function()
-        local m = RS:WaitForChild("ItemReplicationService", 3)
-        local IR, KEYS, ID = require(m), require(m.KEYS), require(RS.Economy.ItemId)
-        local t0 = os.clock()
-        while not IR.IsInitialized and os.clock() - t0 < 4 do task.wait(0.2) end
-        for _, it in pairs(IR:GetItems(KEYS.QUANTITY)) do
-            local q = tonumber(it.Value) or 0
-            if q > 0 then
-                ids[tonumber(it.ItemId) or 0] = q
-                pcall(function()
-                    local d = ID.getDataFromId(it.ItemId):unwrap()
-                    for _, nm in ipairs({ d.StorageKey, d.DisplayName, d.Name }) do
-                        if nm then c[Norm(nm)] = math.max(c[Norm(nm)] or 0, q) end
+        local m = RS:FindFirstChild("ItemReplicationService")
+        if m then
+            local IR, KEYS, ID = require(m), require(m.KEYS), require(RS.Economy.ItemId)
+            if IR.IsInitialized then
+                for _, it in pairs(IR:GetItems(KEYS.QUANTITY)) do
+                    local q = tonumber(it.Value) or 0
+                    if q > 0 then
+                        ids[tonumber(it.ItemId) or 0] = q
+                        pcall(function()
+                            local d = ID.getDataFromId(it.ItemId):unwrap()
+                            for _, nm in ipairs({ d.StorageKey, d.DisplayName, d.Name }) do
+                                if nm then c[Norm(nm)] = math.max(c[Norm(nm)] or 0, q) end
+                            end
+                        end)
                     end
-                end)
+                end
             end
         end
     end)
-    local okI, inv = pcall(function() return CommF:InvokeServer("getInventory") end)
-    if okI and type(inv) == "table" then
-        for _, it in pairs(inv) do
-            if type(it) == "table" and it.Name then
-                c[Norm(it.Name)] = math.max(c[Norm(it.Name)] or 0, tonumber(it.Count or it.Value) or 1)
+
+    -- Chỉ gọi remote getInventory / getColors mỗi 8s (hoặc khi ép buộc) để tránh treo luồng
+    if forceRemote or (os.clock() - lastRemoteFetch >= 8) then
+        lastRemoteFetch = os.clock()
+        local fresh = {}
+        local okI, inv = pcall(function() return CommF:InvokeServer("getInventory") end)
+        if okI and type(inv) == "table" then
+            for _, it in pairs(inv) do
+                if type(it) == "table" and it.Name then
+                    fresh[Norm(it.Name)] = math.max(fresh[Norm(it.Name)] or 0, tonumber(it.Count or it.Value) or 1)
+                end
             end
         end
+        local okC, cols = pcall(function() return CommF:InvokeServer("getColors") end)
+        if okC and type(cols) == "table" then
+            for k, v in pairs(cols) do
+                if (type(v) == "table" and (v.Unlocked or v.Owned)) or v == true then
+                    fresh[Norm(type(v) == "table" and v.Name or k)] = 1
+                end
+            end
+        end
+        if next(fresh) ~= nil then cachedRemoteItems = fresh end
     end
-    local okC, cols = pcall(function() return CommF:InvokeServer("getColors") end)
-    if okC and type(cols) == "table" then
-        for k, v in pairs(cols) do
-            if (type(v) == "table" and (v.Unlocked or v.Owned)) or v == true then
-                c[Norm(type(v) == "table" and v.Name or k)] = 1
-            end
-        end
+
+    for k, q in pairs(cachedRemoteItems) do
+        c[k] = math.max(c[k] or 0, q)
     end
 
     local hSnow   = (ids[277] or 0) > 0 or (c["snowwhite"] or 0) > 0
@@ -320,31 +334,33 @@ end
 local lastSt, lastSvTot, lastSvByNorm = nil, 0, {}
 task.spawn(function()
     while S.Run do
-        local st = GetStatus()
-        local svTot, svNorm, svList = ScanServerBerries()
-        lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
+        local okUi, st = pcall(GetStatus, false)
+        if okUi and st then
+            local svTot, svNorm, svList = ScanServerBerries()
+            lastSt, lastSvTot, lastSvByNorm = st, svTot, svNorm
 
-        local svStr = svTot > 0
-            and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
-            or "<font color='#9ca3af'>0 quả (Không có)</font>"
+            local svStr = svTot > 0
+                and ("<font color='#4ade80'><b>%d quả</b> (%s)</font>"):format(svTot, table.concat(svList, ", "))
+                or "<font color='#9ca3af'>0 quả (Không có)</font>"
 
-        local hakiBlock = table.concat({
-            HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, st.needFrag),
-            HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, st.needFrag),
-            HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
-        }, "\n")
+            local hakiBlock = table.concat({
+                HakiLine("Snow White", st.hSnow, st.bW, 10, "White Cloud Berry", st.frags, st.needFrag),
+                HakiLine("Pure Red", st.hRed, st.bR, 15, "Red Cherry Berry", st.frags, st.needFrag),
+                HakiLine("Winter Sky", st.hWinter, st.bP, 15, "Pink Pig Berry", st.frags, st.needFrag),
+            }, "\n")
 
-        local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
-        body.Text = (
-            "Berry Server: %s\n" ..
-            "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
-            "Trạng thái 3 Haki Legend:\n%s\n" ..
-            "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
-        ):format(
-            svStr,
-            st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
-            hakiBlock, S.Mode, S.Note
-        )
+            local rkTag = S.RealKidRunning and "<font color='#4ade80'>RK:ON</font>" or "<font color='#f87171'>RK:OFF</font>"
+            body.Text = (
+                "Berry Server: %s\n" ..
+                "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
+                "Trạng thái 3 Haki Legend:\n%s\n" ..
+                "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
+            ):format(
+                svStr,
+                st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
+                hakiBlock, S.Mode, S.Note
+            )
+        end
         task.wait(1)
     end
 end)
@@ -416,7 +432,10 @@ local function RunMode(mode)
         S.Note = "Đang đánh Cake Prince..."
         WriteCfg({ Destination = "Cake Prince", BerryEnabled = false, BossEnabled = true, StoreEnabled = false, SearchEnabled = true, SearchPause = 5 })
         task.wait(0.3)
-        if S.Run then pcall(function() loadstring(game:HttpGet(HOP_URL))() end) end
+        if S.Run then
+            local ok = pcall(function() loadstring(game:HttpGet(HOP_URL))() end)
+            S.RealKidRunning = ok
+        end
     end
 end
 
@@ -424,17 +443,19 @@ end
 -- LUỒNG CHÍNH
 -- ============================================================================
 task.spawn(function()
-    pcall(function() CommF:InvokeServer("SetTeam", "Marines") end)
+    if LP.Team == nil then
+        pcall(function() CommF:InvokeServer("SetTeam2", "Marines") end)
+    end
     if game.PlaceId ~= 7449423635 and game.PlaceId ~= 100117331123089 then
         S.Mode, S.Note = "CHUYỂN SEA 3", "Đang dịch chuyển..."
         pcall(function() CommF:InvokeServer("TravelZou") end)
         return
     end
 
-    task.wait(2)
+    local st = GetStatus(true)
+    lastSt = st
     if not S.Run then return end
 
-    local st = lastSt or GetStatus()
     if st.allHaki then
         S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
         return
@@ -453,7 +474,7 @@ task.spawn(function()
 
     while S.Run and not S.Hopping do
         task.wait(1.5)
-        local cur = lastSt or GetStatus()
+        local cur = lastSt or GetStatus(false)
         if cur.allHaki then
             S.RealKidRunning = false
             S.Mode, S.Note = "HOÀN TẤT", "Đã sở hữu đủ 3 Haki Legend!"
@@ -471,9 +492,14 @@ task.spawn(function()
             else
                 S.Note = "SV có Berry phù hợp -> RealKid đang nhặt..."
             end
-        elseif curMode == "FRAG" and cur.enoughBerry and cur.enoughFrag then
-            S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!"
-            break
+        elseif curMode == "FRAG" then
+            if cur.enoughBerry and cur.enoughFrag then
+                S.RealKidRunning = false
+                S.Mode, S.Note = "ĐỦ ĐIỀU KIỆN", "Đã đủ Berry & Frag!"
+                break
+            else
+                S.Note = ("Đang farm Cake Prince (%s / %s Frag)..."):format(FmtNum(cur.frags), FmtNum(cur.needFrag))
+            end
         end
     end
 end)

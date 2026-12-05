@@ -129,12 +129,13 @@ end
 
 local cachedRemoteItems, lastRemoteFetch = {}, 0
 local function GetStatus(forceRemote)
-    local c, ids = {}, {}
+    local c, ids, irReady = {}, {}, false
     pcall(function()
         local m = RS:FindFirstChild("ItemReplicationService")
         if m then
             local IR, KEYS, ID = require(m), require(m.KEYS), require(RS.Economy.ItemId)
             if IR.IsInitialized then
+                irReady = true
                 for _, it in pairs(IR:GetItems(KEYS.QUANTITY)) do
                     local q = tonumber(it.Value) or 0
                     if q > 0 then
@@ -151,7 +152,7 @@ local function GetStatus(forceRemote)
         end
     end)
 
-    -- Chỉ gọi remote getInventory / getColors mỗi 8s (hoặc khi ép buộc) để tránh treo luồng
+    -- Chỉ gọi remote mỗi 8s (hoặc khi ép buộc) để tránh treo luồng
     if forceRemote or (os.clock() - lastRemoteFetch >= 8) then
         lastRemoteFetch = os.clock()
         local fresh = {}
@@ -171,6 +172,17 @@ local function GetStatus(forceRemote)
                 end
             end
         end
+        pcall(function()
+            local rfJuice = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net") and RS.Modules.Net:FindFirstChild("RF/JuiceNetworkRF")
+            if rfJuice then
+                local matData = rfJuice:InvokeServer({ Context = "GetRecipesAndMaterials" })
+                if type(matData) == "table" and type(matData.Materials) == "table" then
+                    for mName, mQty in pairs(matData.Materials) do
+                        fresh[Norm(mName)] = math.max(fresh[Norm(mName)] or 0, tonumber(mQty) or 0)
+                    end
+                end
+            end
+        end)
         if next(fresh) ~= nil then cachedRemoteItems = fresh end
     end
 
@@ -443,14 +455,36 @@ end
 -- LUỒNG CHÍNH
 -- ============================================================================
 task.spawn(function()
-    if LP.Team == nil then
+    S.Mode, S.Note = "KHỞI TẠO", "Đang chọn team & chờ dữ liệu game..."
+    while S.Run and (LP.Team == nil or tostring(LP.Team) == "Neutral") do
         pcall(function() CommF:InvokeServer("SetTeam2", "Marines") end)
+        pcall(function() CommF:InvokeServer("SetTeam", "Marines") end)
+        task.wait(0.5)
     end
+
     if game.PlaceId ~= 7449423635 and game.PlaceId ~= 100117331123089 then
         S.Mode, S.Note = "CHUYỂN SEA 3", "Đang dịch chuyển..."
         pcall(function() CommF:InvokeServer("TravelZou") end)
         return
     end
+
+    -- Chờ nhân vật, Data (Fragments/Level) và ItemReplicationService tải xong hoàn toàn
+    local waitStart = os.clock()
+    while S.Run and (os.clock() - waitStart < 15) do
+        local data = LP:FindFirstChild("Data")
+        local hasFrag = data and (data:FindFirstChild("Fragments") or data:FindFirstChild("Fragment"))
+        local irMod = RS:FindFirstChild("ItemReplicationService")
+        local irOk = false
+        if irMod then
+            pcall(function() irOk = require(irMod).IsInitialized == true end)
+        end
+        if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and hasFrag and irOk then
+            break
+        end
+        S.Note = "Đang đồng bộ kho đồ & Fragment..."
+        task.wait(0.3)
+    end
+    task.wait(1.0)
 
     local st = GetStatus(true)
     lastSt = st

@@ -15,7 +15,7 @@ local POS_CAKE = Vector3.new(-1762, 38, -11878)
 getgenv().Key, getgenv().RealKidKey = KEY, KEY
 if getgenv()._HBState and getgenv()._HBState.Unload then pcall(getgenv()._HBState.Unload) end
 
-local S = { Run = true, Hopping = false, RealKidRunning = false, Mode = "Khởi tạo", Note = "Đang quét dữ liệu..." }
+local S = { Run = true, Hopping = false, Rejoining = false, RealKidRunning = false, JoinTick = os.clock(), Mode = "Khởi tạo", Note = "Đang quét dữ liệu..." }
 getgenv()._HBState = S
 getgenv()._StopHB = false
 getgenv()._HBVisited = getgenv()._HBVisited or {}
@@ -47,7 +47,7 @@ end)
 
 local f = Instance.new("Frame", gui)
 f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel, f.Active, f.Draggable =
-    UDim2.new(0, 365, 0, 220), UDim2.new(0, 14, 0.5, -110), Color3.fromRGB(20, 20, 26), 0, true, true
+    UDim2.new(0, 365, 0, 236), UDim2.new(0, 14, 0.5, -118), Color3.fromRGB(20, 20, 26), 0, true, true
 Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
 Instance.new("UIStroke", f).Color = Color3.fromRGB(60, 60, 78)
 
@@ -355,9 +355,44 @@ local function HakiLine(name, owned, curB, reqB, bName, curF, needF)
     end
 end
 
+local REJOIN_AFTER_SEC = 20 * 60
+local function FmtTimer(sec)
+    local s = math.max(0, math.floor(sec))
+    return ("%02d:%02d"):format(math.floor(s / 60), s % 60)
+end
+
+local function TriggerRejoinServer()
+    if S.Rejoining or not S.Run then return end
+    S.Rejoining = true
+    S.Hopping = true
+    S.RealKidRunning = false
+    S.Mode = "REJOIN SV"
+    S.Note = "Đã ở server đủ 20 phút -> Đang rejoin..."
+    CleanMove()
+
+    task.spawn(function()
+        local TelS = game:GetService("TeleportService")
+        while S.Run and S.Rejoining do
+            pcall(function()
+                TelS:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
+            end)
+            task.wait(4)
+        end
+    end)
+end
+
 local lastSt, lastSvTot, lastSvByNorm = nil, 0, {}
 task.spawn(function()
     while S.Run do
+        local elapsed = os.clock() - S.JoinTick
+        local rem = math.max(0, REJOIN_AFTER_SEC - elapsed)
+        local timerColor = rem <= 60 and "#f87171" or "#38bdf8"
+        local timerStr = ("%s (Còn %s)"):format(FmtTimer(elapsed), FmtTimer(rem))
+
+        if elapsed >= REJOIN_AFTER_SEC and not S.Rejoining then
+            TriggerRejoinServer()
+        end
+
         if isDataReady then
             local okUi, st = pcall(GetStatus, false)
             if okUi and st and st.loaded then
@@ -378,16 +413,21 @@ task.spawn(function()
                 body.Text = (
                     "Berry Server: %s\n" ..
                     "Fragment: <font color='%s'><b>%s / %s</b></font>  |  %s\n" ..
+                    "Thời gian SV: <font color='%s'><b>%s</b></font>\n" ..
                     "Trạng thái 3 Haki Legend:\n%s\n" ..
                     "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
                 ):format(
                     svStr,
                     st.enoughFrag and "#4ade80" or "#facc15", FmtNum(st.frags), FmtNum(st.needFrag), rkTag,
+                    timerColor, timerStr,
                     hakiBlock, S.Mode, S.Note
                 )
             end
         else
-            body.Text = ("<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"):format(S.Mode, S.Note)
+            body.Text = (
+                "Thời gian SV: <font color='%s'><b>%s</b></font>\n" ..
+                "<font color='#38bdf8'>[%s]</font> <font color='#9ca3af'>%s</font>"
+            ):format(timerColor, timerStr, S.Mode, S.Note)
         end
         task.wait(1)
     end

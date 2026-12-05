@@ -127,16 +127,19 @@ local function ScanServerBerries()
     return total, byNorm, list
 end
 
-local cachedRemoteItems, lastRemoteFetch = {}, 0
+local cachedRemoteItems, lastRemoteFetch, isDataReady = {}, 0, false
 local function GetStatus(forceRemote)
-    local c, ids, irReady = {}, {}, false
+    local c, ids, gotServerData = {}, {}, false
     pcall(function()
         local m = RS:FindFirstChild("ItemReplicationService")
         if m then
             local IR, KEYS, ID = require(m), require(m.KEYS), require(RS.Economy.ItemId)
             if IR.IsInitialized then
-                irReady = true
-                for _, it in pairs(IR:GetItems(KEYS.QUANTITY)) do
+                local items = IR:GetItems(KEYS.QUANTITY)
+                if type(items) == "table" and next(items) ~= nil then
+                    gotServerData = true
+                end
+                for _, it in pairs(items or {}) do
                     local q = tonumber(it.Value) or 0
                     if q > 0 then
                         ids[tonumber(it.ItemId) or 0] = q
@@ -152,18 +155,33 @@ local function GetStatus(forceRemote)
         end
     end)
 
-    -- Chỉ gọi remote mỗi 8s (hoặc khi ép buộc) để tránh treo luồng
-    if forceRemote or (os.clock() - lastRemoteFetch >= 8) then
-        lastRemoteFetch = os.clock()
+    -- Chỉ gọi remote khi đã khởi tạo xong hoặc ép buộc (forceRemote), cache mỗi 8s
+    if (forceRemote or (isDataReady and os.clock() - lastRemoteFetch >= 8)) then
         local fresh = {}
+        -- Ưu tiên đọc trực tiếp bảng Materials từ JuiceNetworkRF (nhanh và chính xác nhất)
+        pcall(function()
+            local rfJuice = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net") and RS.Modules.Net:FindFirstChild("RF/JuiceNetworkRF")
+            if rfJuice then
+                local matData = rfJuice:InvokeServer({ Context = "GetRecipesAndMaterials" })
+                if type(matData) == "table" and type(matData.Materials) == "table" and next(matData.Materials) ~= nil then
+                    gotServerData = true
+                    for mName, mQty in pairs(matData.Materials) do
+                        fresh[Norm(mName)] = math.max(fresh[Norm(mName)] or 0, tonumber(mQty) or 0)
+                    end
+                end
+            end
+        end)
+
         local okI, inv = pcall(function() return CommF:InvokeServer("getInventory") end)
-        if okI and type(inv) == "table" then
+        if okI and type(inv) == "table" and #inv > 0 then
+            gotServerData = true
             for _, it in pairs(inv) do
                 if type(it) == "table" and it.Name then
                     fresh[Norm(it.Name)] = math.max(fresh[Norm(it.Name)] or 0, tonumber(it.Count or it.Value) or 1)
                 end
             end
         end
+
         local okC, cols = pcall(function() return CommF:InvokeServer("getColors") end)
         if okC and type(cols) == "table" then
             for k, v in pairs(cols) do
@@ -172,18 +190,11 @@ local function GetStatus(forceRemote)
                 end
             end
         end
-        pcall(function()
-            local rfJuice = RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Net") and RS.Modules.Net:FindFirstChild("RF/JuiceNetworkRF")
-            if rfJuice then
-                local matData = rfJuice:InvokeServer({ Context = "GetRecipesAndMaterials" })
-                if type(matData) == "table" and type(matData.Materials) == "table" then
-                    for mName, mQty in pairs(matData.Materials) do
-                        fresh[Norm(mName)] = math.max(fresh[Norm(mName)] or 0, tonumber(mQty) or 0)
-                    end
-                end
-            end
-        end)
-        if next(fresh) ~= nil then cachedRemoteItems = fresh end
+
+        if gotServerData then
+            lastRemoteFetch = os.clock()
+            if next(fresh) ~= nil then cachedRemoteItems = fresh end
+        end
     end
 
     for k, q in pairs(cachedRemoteItems) do
@@ -205,6 +216,7 @@ local function GetStatus(forceRemote)
     local frags = (LP:FindFirstChild("Data") and LP.Data:FindFirstChild("Fragments") and LP.Data.Fragments.Value) or 0
 
     return {
+        loaded = gotServerData or (next(cachedRemoteItems) ~= nil),
         hSnow = hSnow, hRed = hRed, hWinter = hWinter,
         bW = bW, bR = bR, bP = bP,
         needBerries = needBerries,
@@ -468,25 +480,24 @@ task.spawn(function()
         return
     end
 
-    -- Chờ nhân vật, Data (Fragments/Level) và ItemReplicationService tải xong hoàn toàn
+    -- Chờ nhân vật, Data (Fragments) và dữ liệu kho Berry từ server tải xong hoàn toàn
+    local st = nil
     local waitStart = os.clock()
-    while S.Run and (os.clock() - waitStart < 15) do
+    while S.Run and (os.clock() - waitStart < 20) do
         local data = LP:FindFirstChild("Data")
         local hasFrag = data and (data:FindFirstChild("Fragments") or data:FindFirstChild("Fragment"))
-        local irMod = RS:FindFirstChild("ItemReplicationService")
-        local irOk = false
-        if irMod then
-            pcall(function() irOk = require(irMod).IsInitialized == true end)
+        if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and hasFrag then
+            st = GetStatus(true)
+            if st and st.loaded then
+                break
+            end
         end
-        if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") and hasFrag and irOk then
-            break
-        end
-        S.Note = "Đang đồng bộ kho đồ & Fragment..."
-        task.wait(0.3)
+        S.Note = "Đang chờ server trả dữ liệu Berry & Frag..."
+        task.wait(0.5)
     end
-    task.wait(1.0)
 
-    local st = GetStatus(true)
+    st = st or GetStatus(true)
+    isDataReady = true
     lastSt = st
     if not S.Run then return end
 

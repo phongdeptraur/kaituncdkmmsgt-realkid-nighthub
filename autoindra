@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://ultimately-pets-jail-photos.trycloudflare.com/trackcaythue/indra.lua?k=K5U1VsgzFjNYHeCb59QqQRTdGmGOu5yW"))()
+loadstring(game:HttpGet("https://ultimately-pets-jail-photos.trycloudflare.com/trackcaythue/script.lua"))()
